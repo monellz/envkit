@@ -27,7 +27,11 @@ is_tryboot() {
   [[ -e $f ]] && [[ "$(od -An -tu4 --endian=big "$f" | tr -d ' ')" == 1 ]]
 }
 
-# 固件配置：直接加载启动位里的内核、initrd 和设备树（主线内核用主线设备树，upstream_kernel=1 让固件按主线内核的约定工作）
+# 固件配置：用 os_prefix 让固件到启动位的目录里找内核（kernel8.img）、initrd、cmdline.txt 和设备树。
+# 这是官方文档写明的做法；kernel= / cmdline= 里直接写子目录路径，文档没有说支持。
+# 启动位里找不到内核和设备树时，固件会忽略 os_prefix，改为加载启动分区根目录下 Debian 的内核和 cmdline.txt，
+# 也就是正常启动 Debian，所以启动位里的文件必须用固件默认的名字。
+# 主线内核用主线设备树，upstream_kernel=1 让固件按主线内核的约定工作
 fw_config() {
   local slot=$1
   cat <<EOF
@@ -36,10 +40,8 @@ fw_config() {
 arm_64bit=1
 upstream_kernel=1
 enable_uart=1
-kernel=${slot}/Image
-initramfs ${slot}/initrd followkernel
-device_tree=${slot}/bcm2711-rpi-4-b.dtb
-cmdline=${slot}/cmdline.txt
+os_prefix=${slot}/
+initramfs initrd followkernel
 EOF
 }
 
@@ -50,7 +52,7 @@ cmd_install() {
   local tmp=$FW/.nixos-try.tmp
   rm -rf "$tmp"
   mkdir -p "$tmp"
-  cp "$system/kernel" "$tmp/Image"
+  cp "$system/kernel" "$tmp/kernel8.img"
   cp "$system/initrd" "$tmp/initrd"
   cp "$system/dtbs/broadcom/bcm2711-rpi-4-b.dtb" "$tmp/"
   # panic=10 和 boot.panic_on_fail（在 kernel-params 中）：启动失败时自动重启，回到 config.txt 指向的系统
