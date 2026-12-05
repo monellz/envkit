@@ -22,6 +22,8 @@ tryboot 只对下一次开机生效，之后任何一次重启都回到 `config.
 | 内核崩溃 / initrd 找不到根分区 | `panic=10` + `boot.panic_on_fail`：自动重启 |
 | 系统卡死 | 硬件看门狗（systemd 喂狗）：自动重启 |
 | 起来了但网络 / 认证 / ssh 不通 | 超时未确认自动重启：启动后开始倒计时，到时间还没有登录执行确认命令，就自动重启 |
+| 开机时有挂载或服务失败 | 紧急模式已关闭，系统继续开机，由上一行的超时重启兜底 |
+| 内核在 initrd 里卡死但没有崩溃 | **无法自动恢复**：看门狗要等系统的 systemd 起来后才开始工作，需要断电重启一次 |
 | 固件在加载内核前卡住 | **无法自动恢复**，需要断电重启一次（智能插座或现场） |
 
 ## 一、准备（在 Debian 上，不影响线上）
@@ -29,14 +31,14 @@ tryboot 只对下一次开机生效，之后任何一次重启都回到 `config.
 - [x] `nix flake check` 通过；hub 系统构建通过
 - [x] agents-hub：本 flake 尚未包含它，迁移后 `https://hub.<tailnet>.ts.net/` 暂时不可用（已接受）
 - [x] Claude Code：不在 hub 上运行，改在 Mac 上经 ssh 操作 hub
-- [ ] Mac 上能经 ssh 登录 hub（公网 166.111.238.16:3333 和 tailnet 两条路都试一下）
+- [x] Mac 上能经 ssh 登录 hub（公网 166.111.238.16:3333 和 tailnet 两条路都试一下）
 - [ ] 备份管理密钥 `~/.config/sops/age/keys.txt`（已存 vaultwarden）
 
 ## 二、搬状态（在 Debian 上）
 
 - [ ] 停止 gitea、vault、webdav 容器（保证 sqlite 一致；不要停 sing-box、auth-thu）
 - [ ] 数据盘做只读快照：`btrfs subvolume snapshot -r /mnt/disk /mnt/disk/.snapshots/pre-nixos-<日期>`
-- [ ] 创建子卷 `@nixos`，挂载到临时目录，安装系统闭包（`nixos-install --system <闭包> --no-bootloader`）
+- [x] 创建子卷 `@nixos`，挂载到临时目录（`/mnt/nixos-root`），安装系统闭包（`nixos-install --system <闭包> --no-bootloader`）。这一步不依赖停服务和快照，已提前做完；配置再改动时重新执行一次即可
 - [ ] 复制到新根：
   - [ ] `/etc/ssh/ssh_host_*`：主机身份（各设备记录的指纹不变）+ sops-nix 解密密钥
   - [ ] `/var/lib/tailscale/`：节点身份（hub / 100.66.22.71 / *.ts.net 证书）
@@ -55,6 +57,7 @@ tryboot 只对下一次开机生效，之后任何一次重启都回到 `config.
 ## 四、验证
 
 - [ ] 公网 ssh 3333 可登录；主机指纹没变
+- [ ] 局域网里 `hub.local` 能解析；把 ssh 主机清单（dotfiles 仓库）里 `pi-local` 的 `raspberrypi.local` 改成 `hub.local`
 - [ ] 校园网认证：`systemctl status auth-thu` 在线；IP 仍是 166.111.238.16
 - [ ] tailscale：节点名 hub、地址 100.66.22.71；`tailscale serve status` 各路径都在
 - [ ] sing-box：`curl -x http://127.0.0.1:9870 https://claude.ai/cdn-cgi/trace` 出口不是 CN；baidu 直连正常

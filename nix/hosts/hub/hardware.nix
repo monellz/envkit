@@ -34,7 +34,8 @@ in
   fileSystems."/" = {
     device = "/dev/disk/by-uuid/${dataDiskUuid}";
     fsType = "btrfs";
-    options = [ "subvol=@nixos" "noatime" ];
+    # 设备等待超时写明为 90 秒：USB 硬盘没出现时，initrd 到时间就失败并触发 panic 重启，不会一直等下去
+    options = [ "subvol=@nixos" "noatime" "x-systemd.device-timeout=90s" ];
   };
 
   # 数据盘的顶层（gitea / vaultwarden / webdav 等数据，见 data.nix）。和根文件系统是同一块盘，
@@ -60,6 +61,10 @@ in
     installHook = "${pkgs.hub-boot}/bin/hub-boot install";
   };
   environment.systemPackages = [ pkgs.hub-boot ];
+
+  # 关闭紧急模式：开机时有挂载或服务失败，默认会停在紧急模式等人在本地控制台处理，这时 ssh 和 hub-boot-guard 都不会启动，
+  # 试启动就既连不进来也不会自动回退。hub 没有控制台，关闭后继续开机，由 hub-boot-guard 超时重启
+  systemd.enableEmergencyMode = false;
 
   # 硬件看门狗：systemd 定期喂狗，系统卡死超过 30 秒就由硬件重启
   systemd.settings.Manager.RuntimeWatchdogSec = "30s";

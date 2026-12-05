@@ -114,6 +114,12 @@ in
 
   # 防火墙：只放行 ssh；eth1（直连笔记本）视为可信（tailscale0 见 tailscale.nix）。
   # sing-box 的 auto_redirect 和 Docker 会另外写 nftables 规则，这里不干涉它们
+  # 在局域网里用 hub.local 找到本机（mDNS）。Debian 时期是 raspberrypi.local，ssh 主机清单里的 pi-local 用它
+  services.avahi = {
+    enable = true;
+    publish = { enable = true; addresses = true; };
+  };
+
   networking.firewall = {
     enable = true;
     # 反向路径检查用宽松模式：sing-box 的策略路由和 tailscale 都会让回包走和来包不同的网卡，
