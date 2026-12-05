@@ -9,7 +9,13 @@
 #   hub-boot install <系统路径>   把系统写进 nixos-try/（nixos-rebuild 安装引导时自动调用）
 #   hub-boot try                  重启并试启动 nixos-try/
 #   hub-boot confirm              把当前启动的系统提升为 nixos/（取消超时自动重启）
+#   hub-boot promote              不经试启动，把 nixos-try/ 提升为 nixos/（只允许没改内核和 initrd 的更新）
 #   hub-boot status               查看两个启动位和本次是否为试启动
+#
+# 主线内核不支持在重启时设置 tryboot 标志（树莓派专用内核才支持），所以 NixOS 上的 hub-boot try 只是普通重启，
+# 起不到试启动的作用；要试启动只能从 SD 卡上的 Debian 执行 `reboot '0 tryboot'`。
+# 因此日常更新走 promote：新系统先用 nixos-rebuild switch 切换并运行起来，只要它的内核、initrd、设备树和内核参数
+# 与已确认的 nixos/ 完全相同（启动过程没有变化，变的只是系统起来之后的部分），就可以直接提升为默认。
 #
 # 试启动后如果一直不执行 confirm，hub-boot-guard 会在超时后自动重启，回到 config.txt 指向的系统。
 # 首次从 Debian 迁移时，config.txt 还是 Debian 的；第一次 confirm 会把它另存为 config-debian.txt。
@@ -84,6 +90,12 @@ cmd_confirm() {
     cp "$FW/config.txt" "$FW/config-debian.txt"
     echo "原 config.txt 已另存为 config-debian.txt（回到 Debian：把它复制回 config.txt 后重启）"
   fi
+  promote_try_slot
+  echo "已确认：$booted 成为默认启动的系统"
+}
+
+# 把启动位复制为 nixos/，并让 config.txt 指向它
+promote_try_slot() {
   rm -rf "$FW/.nixos.tmp"
   cp -r "$TRY" "$FW/.nixos.tmp"
   sync
@@ -93,7 +105,22 @@ cmd_confirm() {
   sync
   mv "$FW/.config.txt.tmp" "$FW/config.txt"
   sync
-  echo "已确认：$booted 成为默认启动的系统"
+}
+
+cmd_promote() {
+  [[ -e $TRY/system && -e $MAIN/system ]] || die "nixos/ 或 nixos-try/ 为空"
+  local new current f
+  new=$(cat "$TRY/system")
+  current=$(readlink -f /run/current-system)
+  [[ "$new" == "$current" ]] || die "nixos-try/ 不是正在运行的系统；先执行 nixos-rebuild switch，确认运行正常后再提升"
+  for f in kernel8.img initrd bcm2711-rpi-4-b.dtb; do
+    cmp -s "$TRY/$f" "$MAIN/$f" || die "$f 和已确认的系统不同：启动过程有变化，必须经过试启动验证，不能直接提升"
+  done
+  # 内核参数里只有 init= 指向的系统路径允许不同
+  [[ "$(sed 's#^init=[^ ]* ##' "$TRY/cmdline.txt")" == "$(sed 's#^init=[^ ]* ##' "$MAIN/cmdline.txt")" ]] \
+    || die "内核参数和已确认的系统不同，必须经过试启动验证，不能直接提升"
+  promote_try_slot
+  echo "已提升：$new 成为默认启动的系统（内核、initrd、设备树和内核参数与之前相同）"
 }
 
 cmd_status() {
@@ -108,6 +135,7 @@ case "${1:-}" in
   install) shift; cmd_install "$@" ;;
   try) cmd_try ;;
   confirm) cmd_confirm ;;
+  promote) cmd_promote ;;
   status) cmd_status ;;
   *)
     cat >&2 <<'USAGE'
@@ -115,6 +143,7 @@ case "${1:-}" in
   hub-boot install <系统路径>   把系统写进 nixos-try/（nixos-rebuild 安装引导时自动调用）
   hub-boot try                  重启并试启动 nixos-try/
   hub-boot confirm              把当前启动的系统提升为 nixos/（取消超时自动重启）
+  hub-boot promote              不经试启动，把 nixos-try/ 提升为 nixos/（只允许没改内核和 initrd 的更新）
   hub-boot status               查看两个启动位和本次是否为试启动
 USAGE
     exit 1 ;;

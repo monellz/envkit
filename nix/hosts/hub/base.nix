@@ -50,6 +50,7 @@
     # 仓库里 services/ 下的旧密钥文件还用 git-crypt 加密，没有它 git pull / checkout 会失败
     git-crypt
     rsync
+    tmux
     vim
     curl
     htop

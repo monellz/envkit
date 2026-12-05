@@ -65,6 +65,9 @@ in
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = applyServe;
+      # tailscaled 登录控制服务器有时要几分钟，脚本等不到就会失败；失败后隔一会儿重试，直到成功
+      Restart = "on-failure";
+      RestartSec = 30;
     };
   };
 }
