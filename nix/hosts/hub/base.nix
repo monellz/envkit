@@ -51,6 +51,8 @@
     git-crypt
     rsync
     tmux
+    # dotfiles 仓库（chezmoi）下载命令行工具时要用 python3 解包
+    python3
     vim
     curl
     htop

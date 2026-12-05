@@ -5,15 +5,39 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Repository Overview
 
 Personal infrastructure repo. Contains:
-- **`nix/`** — NixOS flake for `hub` (the Raspberry Pi 4). The pi still runs Debian; `nix/MIGRATION.md` is the migration checklist.
-- **`services/`** — Docker Compose stack for the self-hosted services on the pi (current deployment, until the NixOS migration)
-- **`bootstrap/pi4b/`** — Network setup for the pi under Debian
+- **`nix/`** — NixOS flake for `hub` (the Raspberry Pi 4). This is the live deployment since 2026-12-05.
+- **`services/`** — The old Docker Compose stack. Nothing runs from it any more; it stays until the Debian fallback on the SD card is retired. Do not start it on hub.
+- **`bootstrap/pi4b/`** — Network setup for the pi under Debian (fallback system only)
 - **`bootstrap/macos/`** — sing-box client install for macOS
 - **`scripts/`** — Shared shell utilities sourced by the bootstrap scripts
 
 Dotfiles (shell, editor, git, ssh host list, ...) are not here. They live in the private `monellz/dotfiles` chezmoi repo, which every machine installs.
 
-## Secrets and Encryption
+## hub (NixOS)
+
+`ssh pi` (public, port 3333), `ssh pi-local` (`hub.local` on the LAN or the direct cable), or the tailnet name `hub` (100.66.22.71).
+
+Services, all declared under `nix/hosts/hub/`: `auth-thu` (campus network auth), `sing-box` (gateway proxy), `podman-corplink` (Feilian corp VPN, socks on 127.0.0.1:1088), `gitea`, `vaultwarden`, `webdav`, `tailscaled` + `tailscale-serve`. agents-hub is not part of the flake yet.
+
+Web services are tailnet-only at `https://hub.angora-wall.ts.net/`: `/gitea/`, `/vault/`, `/dav/`, `/sing-box/` (client configs), and gitea ssh on tcp 10022. The routes are declared in `nix/hosts/hub/tailscale.nix`.
+
+Deploy, on hub:
+
+```bash
+cd ~/dev/envkit/nix
+sudo nixos-rebuild switch --flake .#hub   # live switch; also writes the new system to the trial boot slot
+sudo hub-boot promote                     # make it the default boot, after checking services
+```
+
+- `hub-boot promote` refuses when the kernel, initrd, device tree or kernel parameters differ from the confirmed slot. Those updates need a trial boot, which can only be started from the Debian on the SD card. Read `nix/MIGRATION.md` ("以后的部署") before changing `boot.*`, the kernel, or `flake.lock`.
+- hub is the campus-network login and the proxy for other machines. A config that breaks `auth-thu`, `sing-box` or the network takes it off the internet. Run `nix flake check` first, and check `curl -x http://127.0.0.1:9870 https://claude.ai/cdn-cgi/trace` after a switch.
+- NICs are `wan0` (campus uplink) and `lan0` (direct cable, 192.168.0.50). Do not rename them to `ethN`; see the comment in `nix/hosts/hub/network.nix`.
+- Secrets are in `nix/secrets/hub.yaml` (sops, decrypted at boot with the ssh host key). Edit with `sops` on hub. Proxy nodes: `nix run .#sing-box-update-nodes`.
+- sing-box inbounds: `local-in` 127.0.0.1:9870, `ssh-forward-in` 127.0.0.1:9871 (for `ssh -R 9870:127.0.0.1:9871` to servers), `tailnet-gateway-in` 100.66.22.71:9870 (authenticated). Every machine uses `http://127.0.0.1:9870` as its proxy.
+- Data for gitea, vaultwarden and webdav lives on the data disk (`/mnt/disk`, btrfs) and is bind-mounted to `/var/lib/<service>`. The NixOS root is the `@nixos` subvolume of the same disk.
+- Fallback: the SD card still holds Debian. `sudo cp /boot/firmware/config-debian.txt /boot/firmware/config.txt && sudo reboot` boots it.
+
+## Secrets and Encryption (old compose stack)
 
 Several files are encrypted with `git-crypt`:
 - `services/apps/auth-thu/auth-thu.json`
@@ -44,7 +68,9 @@ Key functions in `func.sh`:
 - `backup file` — Renames file with a timestamp suffix
 - Prefix `USE_SUDO=1` before any of the above to run with `sudo`
 
-## Services (Docker Compose)
+## Services (Docker Compose, retired)
+
+Kept for reference and for the Debian fallback. hub no longer runs any of this.
 
 All services are in `services/`. Run from that directory:
 
