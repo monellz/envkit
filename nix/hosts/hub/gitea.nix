@@ -5,8 +5,11 @@
 # 所以这里把各路径显式设成原来的位置，APP_DATA_PATH 也是 /var/lib/gitea 本身（模块默认是 data/ 子目录）。
 #
 # 密钥：模块把 SECRET_KEY 等放在 custom/conf/ 下的文件里，文件不存在时才生成。
-# SECRET_KEY 加密了数据库中的 2FA 等字段，必须沿用原值，所以这些文件由 sops-nix 提供（值在 secrets/hub.yaml）：
+# INTERNAL_TOKEN 和两个 JWT 密钥沿用原值，所以这些文件由 sops-nix 提供（值在 secrets/hub.yaml）：
 # 解密到 /run/secrets/gitea/，gitea 启动前（在模块的生成逻辑之前）链接到 custom/conf/。
+# SECRET_KEY 例外：原来 docker 里的值是空的，而模块遇到空文件会重新生成并写回去，写不进只读的 /run/secrets。
+# 迁移时数据库里没有用它加密的数据（没有 2FA、密钥、镜像仓库和外部登录源），所以交给模块首次启动时生成，
+# 存在数据盘的 custom/conf/secret_key 里。之后不能再换，否则那以后新增的 2FA 等数据解不开。
 # 不直接让 sops-nix 写到 custom/conf/：sops-nix 在系统激活时放置文件，而数据盘的 bind mount 在之后才挂上，
 # 文件会落在被盖住的系统盘目录里，gitea 看不到就会生成新的密钥。
 { config, lib, ... }:
@@ -16,7 +19,6 @@ let
   domain = "hub.angora-wall.ts.net";
   cfg = config.services.gitea;
   secretFiles = {
-    "gitea/secret-key" = "secret_key";
     "gitea/internal-token" = "internal_token";
     "gitea/oauth2-jwt-secret" = "oauth2_jwt_secret";
     "gitea/lfs-jwt-secret" = "lfs_jwt_secret";
