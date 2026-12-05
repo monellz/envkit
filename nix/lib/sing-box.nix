@@ -230,8 +230,8 @@ let
           auto_redirect = true;
           # auth-thu 以 uid 61001 运行：校园网认证、DNS、健康检查都不能进 TUN，否则认证失败会导致整台机器断网
           exclude_uid = [ 61001 ];
-          # eth1：网线直连的应急通道；tailscale0：tailnet 流量不进 TUN
-          exclude_interface = [ "eth1" "tailscale0" ];
+          # lan0：网线直连的应急通道；tailscale0：tailnet 流量不进 TUN（网卡名见 hosts/hub/network.nix）
+          exclude_interface = [ "lan0" "tailscale0" ];
           route_exclude_address = tailnetCidr;
           # strict_route 会导致 ping www.baidu.com 不通
           strict_route = false;
@@ -256,7 +256,7 @@ let
       outbounds = b.outbounds ++ [
         # 飞连内网出口：corplink 容器的 socks5 端口
         { tag = "corplink"; type = "socks"; server = "127.0.0.1"; server_port = 1088; version = "5"; network = "tcp"; }
-        # tailnet 出口：必须绑定 tailscale0（普通 direct 会被 auto_detect_interface 绑到 eth0，
+        # tailnet 出口：必须绑定 tailscale0（普通 direct 会被 auto_detect_interface 绑到 wan0，
         # 而 tailscale serve 只监听在 tailscale0 上）；出站解析域名默认用 dns-cn，.ts.net 要交给 MagicDNS
         { tag = "tailnet-direct"; type = "direct"; bind_interface = "tailscale0"; domain_resolver = "dns-tailnet"; }
       ];
@@ -271,7 +271,7 @@ let
         { rule_set = "tailscale-control"; outbound = "direct"; }
         { rule_set = "tailnet"; outbound = "tailnet-direct"; }
         # 防回环：corplink 容器自己发出的流量一律直连，不能再交回 corplink 出站。
-        # 飞连掉线后容器里没有 utun，socks5 会从 eth0 直接去连公司域名，进 TUN 后又被下面的规则送回
+        # 飞连掉线后容器里没有 utun，socks5 会从容器的 eth0 直接去连公司域名，进 TUN 后又被下面的规则送回
         # socks5，形成回环，耗尽容器的端口和 fd，容器连飞连服务器都连不上，无法自己重连（2026-11-21 实际发生）
         { source_ip_cidr = [ corplinkContainerCidr ]; outbound = "direct"; }
         # 飞连认证域名须直连，避免再次送回飞连

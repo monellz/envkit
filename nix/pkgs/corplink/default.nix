@@ -11,6 +11,8 @@
 #     飞连的登录状态和程序都在 /opt/Corplink 下，运行时把宿主机的持久化目录挂到 /opt/Corplink，
 #     镜像里原本的程序会被挡住，所以启动时从这里把程序拷进去（见下方 entrypoint）
 #   - curl：健康检查用
+#   - iptables 改用 nftables 版：基础镜像默认用旧版（iptables-legacy），它需要宿主机内核有 iptable_nat 等模块，
+#     NixOS 的内核没有这些模块，容器一启动就在 `iptables -t nat -F` 上失败
 { dockerTools, runCommand, writeShellScript, pkgsStatic, corplink-base-image, corplink-service, corplink-headless }:
 
 let
@@ -26,6 +28,12 @@ let
     cp ${corplink-service}/bin/corplink-service ${corplink-headless}/bin/corplink-headless $out/opt/corplink-dist/
     ln -s ${entrypoint} $out/envkit-entrypoint.sh
     ln -s ${pkgsStatic.curl}/bin/curl $out/usr/local/bin/curl
+    mkdir -p $out/etc/alternatives
+    for t in iptables ip6tables; do
+      for s in "" -save -restore; do
+        ln -s /usr/sbin/$t-nft$s $out/etc/alternatives/$t$s
+      done
+    done
   '';
 in
 dockerTools.buildImage {
