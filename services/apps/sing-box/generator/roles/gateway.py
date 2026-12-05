@@ -10,6 +10,11 @@ from .. import common
 # 容器内路径：compose 把 services/apps/sing-box/live/ 挂载到 /conf
 INITIAL_RULE_SET_DIR = "/conf/srs"
 
+# corplink 容器所在的 docker 网络（compose 的默认网络 my_default，目前只有 corplink 一个容器）。
+# compose.yml 没有固定网段，重建网络后可能变化，须和
+# `docker network inspect my_default --format '{{json .IPAM.Config}}'` 一致
+CORPLINK_CONTAINER_CIDR = ["172.19.0.0/16"]
+
 
 def build(nodes, secrets):
   config = common.base_config(secrets)
@@ -87,6 +92,10 @@ def build(nodes, secrets):
     {"rule_set": "tailscale-control", "outbound": "direct"},
     # tailnet 域名和地址走 tailscale0，不能被发到机场节点
     {"rule_set": "tailnet", "outbound": "tailnet-direct"},
+    # 防回环：corplink 容器自己发出的流量一律直连，不能再交回 corplink 出站。
+    # 飞连掉线后容器里没有 utun，socks5 会从 eth0 直接去连公司域名，进 TUN 后又被下面的规则送回
+    # socks5，形成回环，耗尽容器的端口和 fd，容器连飞连服务器都连不上，无法自己重连（2026-11-21 实际发生）
+    {"source_ip_cidr": CORPLINK_CONTAINER_CIDR, "outbound": "direct"},
     # 飞连认证域名须直连，避免再次送回飞连；无域名的隧道连接由 final direct 处理。
     {"domain": ["feilian.qcjzai.cn"], "outbound": "direct"},
     # 其余公司域名交给飞连
