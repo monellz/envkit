@@ -26,7 +26,7 @@ tryboot 只对下一次开机生效，之后任何一次重启都回到 `config.
 
 ## 一、准备（在 Debian 上，不影响线上）
 
-- [ ] `nix flake check` 通过；hub 系统构建通过
+- [x] `nix flake check` 通过；hub 系统构建通过
 - [x] agents-hub：本 flake 尚未包含它，迁移后 `https://hub.<tailnet>.ts.net/` 暂时不可用（已接受）
 - [x] Claude Code：不在 hub 上运行，改在 Mac 上经 ssh 操作 hub
 - [ ] Mac 上能经 ssh 登录 hub（公网 166.111.238.16:3333 和 tailnet 两条路都试一下）

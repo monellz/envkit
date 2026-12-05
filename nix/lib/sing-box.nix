@@ -157,6 +157,10 @@ let
 
   corpRule = outbound: { domain = corpDomain; domain_suffix = corpDomainSuffix; inherit outbound; };
 
+  # corplink 容器所在的网段，也就是 podman 的默认网络。hosts/hub/corplink.nix 用同一个值固定 podman 的网段，
+  # 所以网关的防回环规则（见 gateway 的 route.rules）和容器的实际地址不会不一致
+  corplinkContainerCidr = "10.88.0.0/16";
+
   # 本机代理端口（mixed = http + socks5），给命令行程序显式指定代理用。
   # 所有机器统一用 9870：本机是这里，服务器上是 ssh-forward-in 转发过去的 9870
   localIn = { type = "mixed"; tag = "local-in"; listen = "127.0.0.1"; listen_port = 9870; };
@@ -266,6 +270,10 @@ let
         aiCriticalRule
         { rule_set = "tailscale-control"; outbound = "direct"; }
         { rule_set = "tailnet"; outbound = "tailnet-direct"; }
+        # 防回环：corplink 容器自己发出的流量一律直连，不能再交回 corplink 出站。
+        # 飞连掉线后容器里没有 utun，socks5 会从 eth0 直接去连公司域名，进 TUN 后又被下面的规则送回
+        # socks5，形成回环，耗尽容器的端口和 fd，容器连飞连服务器都连不上，无法自己重连（2026-11-21 实际发生）
+        { source_ip_cidr = [ corplinkContainerCidr ]; outbound = "direct"; }
         # 飞连认证域名须直连，避免再次送回飞连
         { domain = [ "feilian.qcjzai.cn" ]; outbound = "direct"; }
         (corpRule "corplink")
@@ -366,7 +374,7 @@ let
   };
 in
 {
-  inherit roles nodesMarker hubTailnetIp;
+  inherit roles nodesMarker hubTailnetIp corplinkContainerCidr;
 
   # 生成配置模板文本：outbounds 末尾放 nodesMarker，再把 "nodesMarker"（带引号的 JSON 字符串）
   # 替换成 nodes（节点 JSON 片段，或它的 sops 占位符），得到合法的 JSON

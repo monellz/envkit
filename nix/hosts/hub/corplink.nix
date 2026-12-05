@@ -6,13 +6,16 @@
 #   opt/  → /opt/Corplink              .config.json、device.conf、cert/ 等（程序由镜像启动时拷入）
 #   etc/  → /usr/local/etc/corplink    udid（设备 ID；变了会被当成一台新设备）
 # 首次登录：journalctl -u podman-corplink 中会打印扫码链接，用飞连 App 扫码。
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   stateDir = "/var/lib/corplink";
+  singBox = import ../../lib/sing-box.nix { inherit lib; };
 in
 {
   virtualisation.podman.enable = true;
+  # 固定 podman 默认网络的网段。sing-box 网关按这个网段识别 corplink 容器发出的流量（防回环规则）
+  virtualisation.containers.containersConf.settings.network.default_subnet = singBox.corplinkContainerCidr;
 
   virtualisation.oci-containers = {
     backend = "podman";
