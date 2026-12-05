@@ -48,6 +48,11 @@ in
     };
   };
 
+  # 防火墙放行 podman 网桥进来的流量。sing-box 的 auto_redirect 把容器发出的 TCP 重定向到本机端口，
+  # 在防火墙看来是从 podman0 进来的入站连接；不放行的话容器完全上不了网，飞连也就连不上服务器。
+  # 这个网桥上只有 corplink 一个容器
+  networking.firewall.trustedInterfaces = [ "podman0" ];
+
   # 登录状态只有 root 可读
   systemd.tmpfiles.rules = [
     "d ${stateDir} 0700 root root -"
