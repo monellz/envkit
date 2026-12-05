@@ -29,7 +29,7 @@ tryboot 只对下一次开机生效，之后任何一次重启都回到 `config.
 ## 一、准备（在 Debian 上，不影响线上）
 
 - [x] `nix flake check` 通过；hub 系统构建通过
-- [x] agents-hub：本 flake 尚未包含它，迁移后 `https://hub.<tailnet>.ts.net/` 暂时不可用（已接受）
+- [x] agents-hub：本 flake 不包含它，也不为它保留 tailscale 转发规则。迁移后 `https://hub.<tailnet>.ts.net/` 根路径没有内容，其他路径不受影响（已接受）。等它重构后再加入 Nix
 - [x] Claude Code：不在 hub 上运行，改在 Mac 上经 ssh 操作 hub
 - [x] Mac 上能经 ssh 登录 hub（公网 166.111.238.16:3333 和 tailnet 两条路都试一下）
 - [ ] 备份管理密钥 `~/.config/sops/age/keys.txt`（已存 vaultwarden）
