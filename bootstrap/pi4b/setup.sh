@@ -8,7 +8,7 @@ SCRIPTS_DIR="$PROJECT_DIR/scripts"
 . "$SCRIPTS_DIR/log.sh"
 . "$SCRIPTS_DIR/func.sh"
 
-# 和 bootstrap/arch/bootstrap.sh 一样，系统配置需要以 root 运行
+# 系统配置需要以 root 运行
 if [[ "$EUID" -ne 0 ]]; then
     error "Run with sudo bash $SHELL_DIR/setup.sh (see README.md for SSH migration)."
     exit 1

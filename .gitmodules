@@ -1,3 +1,0 @@
-[submodule "dotfiles/dms/plugins/AIAssistant"]
-	path = dotfiles/dms/plugins/AIAssistant
-	url = https://github.com/devnullvoid/dms-ai-assistant.git

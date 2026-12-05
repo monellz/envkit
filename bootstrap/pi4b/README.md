@@ -1,7 +1,6 @@
 # Raspberry Pi 4B
 
-本目录配置当前 Debian 12 / Raspberry Pi OS 的双网口主机。沿用
-`bootstrap/arch` 的目录结构和 `scripts/{color,log,func}.sh`；
+本目录配置当前 Debian 12 / Raspberry Pi OS 的双网口主机。脚本使用 `scripts/{color,log,func}.sh`；
 系统配置复制到 `/etc`，共用的 `copy` 会为修改前的文件创建备份。
 
 ## 网络分工
