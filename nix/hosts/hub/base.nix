@@ -12,6 +12,13 @@
     trusted-users = [ "root" "zrx" ];
   };
 
+  # 构建时的下载走 sing-box 的本机代理端口（hosts/hub/sing-box.nix 的 local-in）。
+  # 没有它，飞连基础镜像这类要从 Docker Hub 拉取的东西在校园网里下载不了，系统就没法在 hub 上重新构建
+  systemd.services.nix-daemon.environment = {
+    http_proxy = "http://127.0.0.1:9870";
+    https_proxy = "http://127.0.0.1:9870";
+  };
+
   time.timeZone = "Asia/Shanghai";
   i18n.defaultLocale = "en_US.UTF-8";
 
